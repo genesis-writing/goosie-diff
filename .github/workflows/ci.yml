@@ -1,0 +1,106 @@
+# AI-authored workflow; project direction and local verification by Genesis Sorto.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build and test (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONNOUSERSITE: "1"
+      PYTHONPATH: ""
+      PIP_CONFIG_FILE: /dev/null
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+          architecture: x64
+          check-latest: false
+
+      - name: Download hash-verified wheels
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/goosie-ci"
+          mkdir -p "$work/wheelhouse" "$work/dist"
+          python -I -c 'import platform, sys; assert sys.version_info[:3] == (3, 12, 16); assert platform.system() == "Linux" and platform.machine() == "x86_64"'
+          for lock in requirements-build.lock requirements-api-linux.lock requirements-contract-linux.lock; do
+            python -I -m pip --isolated --disable-pip-version-check --no-cache-dir download \
+              --index-url https://pypi.org/simple --only-binary=:all: \
+              --require-hashes --no-deps --dest "$work/wheelhouse" -r "$lock"
+          done
+
+      - name: Build wheel in isolated environment
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/goosie-ci"
+          python -m venv --without-pip "$work/build"
+          python -I -m pip --isolated --disable-pip-version-check --python "$work/build/bin/python" install \
+            --no-index --find-links "$work/wheelhouse" --only-binary=:all: \
+            --require-hashes --no-deps -r requirements-build.lock
+          python -I -m pip --isolated --disable-pip-version-check --python "$work/build/bin/python" check
+          "$work/build/bin/python" -I -c 'import sys; from flit_core.buildapi import build_wheel; print(build_wheel(sys.argv[1]))' "$work/dist"
+
+      - name: Install into three isolated test environments
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/goosie-ci"
+          for environment in core api contract; do
+            python -m venv --without-pip "$work/$environment"
+          done
+          for environment in api contract; do
+            python -I -m pip --isolated --disable-pip-version-check --python "$work/$environment/bin/python" install \
+              --no-index --find-links "$work/wheelhouse" --only-binary=:all: \
+              --require-hashes --no-deps -r "requirements-$environment-linux.lock"
+          done
+          shopt -s nullglob
+          wheels=("$work/dist/"*.whl)
+          test "${#wheels[@]}" -eq 1
+          for environment in core api; do
+            python -I -m pip --isolated --disable-pip-version-check --python "$work/$environment/bin/python" install \
+              --no-index --only-binary=:all: --no-deps "${wheels[0]}"
+          done
+          for environment in core api contract; do
+            python -I -m pip --isolated --disable-pip-version-check --python "$work/$environment/bin/python" check
+          done
+          "$work/core/bin/python" -I -c 'from importlib.metadata import distributions, metadata; assert {d.metadata["Name"] for d in distributions()} == {"goosie-diff"}; m = metadata("goosie-diff"); assert not m.get_all("Requires-Dist"); assert m["License-Expression"] == "MIT"'
+
+      - name: Core tests
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/goosie-ci"
+          cd "$work"
+          "$work/core/bin/python" -I -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v
+
+      - name: HTTP integration tests
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/goosie-ci"
+          cd "$work"
+          "$work/api/bin/python" -I -m unittest discover -s "$GITHUB_WORKSPACE/tests_api" -v
+
+      - name: OpenAPI contract tests
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/goosie-ci"
+          cd "$work"
+          export GOOSIE_DIFF_API_PYTHON="$work/api/bin/python"
+          "$work/contract/bin/python" -I -m unittest discover -s "$GITHUB_WORKSPACE/tests_contract" -v

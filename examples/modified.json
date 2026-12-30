@@ -1,0 +1,28 @@
+{
+  "complete": true,
+  "tools": [
+    {
+      "name": "search_docs",
+      "description": "Search published documentation only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          }
+        },
+        "required": ["query", "language"]
+      }
+    },
+    {
+      "name": "list_articles",
+      "description": "List available articles.",
+      "inputSchema": {
+        "type": "object"
+      }
+    }
+  ]
+}

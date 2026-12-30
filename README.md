@@ -1,0 +1,164 @@
+# Goosie Diff
+
+<img src="docs/assets/goosie-mascot.png" alt="Goosie, a pink inspector robot holding a magnifying glass and wearing a goose sticker." width="220">
+
+*Small tool. Sharp eye.*
+
+Goosie Diff is a local-first utility for detecting changes between saved Model Context Protocol (MCP) tool inventories.
+
+Compare two snapshots to identify changes to tool names, descriptions, and input schemas. Review the findings yourself or consume structured JSON reports in your development and automation workflows.
+
+## Features
+
+- Detect added and removed tools.
+- Identify description and input schema changes in retained tools.
+- Validate supported snapshot structures.
+- Normalize saved MCP Inspector tool inventories.
+- Generate human-readable and JSON reports.
+- Compare snapshots programmatically through an optional local REST API with an OpenAPI 3.1 contract.
+
+The core comparison runs locally, uses Python's standard library, and produces deterministic results without external service calls or AI inference.
+
+## Requirements
+
+- Python 3.12 or later.
+- Two complete MCP tool snapshots in the supported JSON format.
+
+The core utility has no third-party runtime dependencies. The optional REST API requires separately installed dependencies.
+
+### Verified environments
+
+Goosie Diff has been tested locally in the following configurations:
+
+| Operating system | Architecture | Python |
+|---|---|---|
+| macOS | ARM64 | 3.13.18 |
+| Linux | x86-64 | 3.12.16 |
+
+Both configurations were verified using installed development wheels. macOS verification was performed with Wi-Fi disconnected. Other platform and Python combinations have not been verified.
+
+## Installation
+
+To install Goosie Diff, obtain the wheel and the corresponding project source files, which include the examples used in this guide. For a published release, use the wheel and matching source archive from GitHub Releases. To build a wheel locally, see [Prepare a development environment](CONTRIBUTING.md#prepare-a-development-environment).
+
+From the project directory, create and activate a new Python virtual environment (on macOS or Linux). Use a patched Python interpreter. If `python3` does not select that interpreter, set `GOOSIE_DIFF_PYTHON` to its absolute path before running the commands:
+
+```bash
+"${GOOSIE_DIFF_PYTHON:-python3}" -m venv .venv
+source .venv/bin/activate
+```
+
+Install the wheel. Replace the example path with the actual location of your wheel file:
+
+```bash
+python -m pip install --no-index --no-deps \
+  /absolute/path/to/goosie_diff-0.1.0-py3-none-any.whl
+```
+
+Verify the installation:
+
+```bash
+goosie-diff --help
+```
+
+The command displays the supported arguments and output formats.
+
+## Quickstart
+
+Compare the synthetic snapshots included in the `examples/` directory to see how Goosie Diff detects interface changes.
+
+### Compare two snapshots
+
+From the project directory, with the virtual environment active, run:
+
+```bash
+goosie-diff examples/previous.json examples/modified.json
+```
+
+The report contains four findings:
+
+| Tool | Change |
+|---|---|
+| `get_article` | Removed |
+| `list_articles` | Added |
+| `search_docs` | Description changed |
+| `search_docs` | Input schema changed |
+
+The `search_docs` tool is retained and modified. It accounts for two findings because both its description and input schema changed.
+
+### Generate a JSON report
+
+Use the `--format json` option to generate a structured report:
+
+```bash
+goosie-diff examples/previous.json \
+  examples/modified.json --format json
+```
+
+The report's `summary` object contains:
+
+```json
+{
+  "added": 1,
+  "removed": 1,
+  "retained": 1,
+  "modified": 1
+}
+```
+
+The complete report also includes individual findings, previous and current values, retained tool names, and verification status fields.
+
+A successful comparison returns exit code `0`, regardless of whether changes were detected. When integrating Goosie Diff into automation, inspect the report's `findings` array to determine whether changes occurred.
+
+## Documentation
+
+| Document | Description |
+|---|---|
+| [CLI reference](docs/cli.md) | Command syntax, output formats, exit codes, and Inspector capture normalization. |
+| [Snapshots and reports](docs/snapshots-and-reports.md) | Supported input structures, comparison behaviour, and report fields. |
+| [REST API](docs/api.md) | Local server setup, request and response formats, error codes, and OpenAPI description. |
+| [MCP interoperability experiment](docs/interoperability-experiment.md) | Results from comparing saved tool inventories from two releases of an MCP reference server. |
+
+## Limitations
+
+Goosie Diff compares declared interface metadata from two supplied snapshots.
+
+It does not:
+
+- Connect to MCP servers or invoke their tools.
+- Independently verify snapshot completeness.
+- Determine whether a change is breaking or affects downstream integrations.
+- Verify runtime behaviour or perform security analysis.
+- Compare third-party REST APIs or OpenAPI descriptions.
+
+Collect snapshots from the same logical interface under comparable permissions and configuration. Incomplete or inconsistent inventories can lead to misleading findings.
+
+## Privacy and security
+
+Snapshots and reports are processed locally. The core utility does not require credentials, collect telemetry, or transmit data to external services.
+
+Tool descriptions, schemas, and generated reports may contain sensitive information or untrusted content. Review them before sharing them with external services, AI agents, or public repositories.
+
+The optional REST API is unauthenticated and intended for local use only. Do not expose it to a network or use it as a production service.
+
+## Contributing
+
+See the [contributor guide](CONTRIBUTING.md) for development setup, testing, and verification instructions.
+
+## Licence
+
+Goosie Diff's software and technical documentation are available under the [MIT licence](LICENSE), to the extent that the project holds applicable licensable rights.
+
+Third-party dependencies retain their original licences. See the [third-party notices](THIRD-PARTY-NOTICES.md).
+
+The mascot and branding are subject to a separate [brand usage policy](BRAND.md).
+
+## AI-assisted development
+
+Goosie Diff is a personal software development and learning project directed by Genesis Sorto.
+
+Genesis established the product direction, made technical and creative decisions, performed hands-on verification, contributed to the API documentation, and reviewed the project's technical documentation.
+
+AI authored the software implementation, automated tests, automation, and initial technical documentation, and generated the artwork. Documentation was refined through collaborative technical and editorial review.
+
+The utility itself does not use AI to perform comparisons.

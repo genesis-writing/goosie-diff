@@ -1,0 +1,31 @@
+{
+  "complete": true,
+  "tools": [
+    {
+      "name": "search_docs",
+      "description": "Search documentation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "get_article",
+      "description": "Retrieve an article.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["id"]
+      }
+    }
+  ]
+}
