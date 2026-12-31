@@ -4,6 +4,8 @@
 
 *Small tool. Sharp eye.*
 
+[![PyPI version](https://img.shields.io/pypi/v/goosie-diff)](https://pypi.org/project/goosie-diff/)
+
 Goosie Diff is a local-first utility for detecting changes between saved Model Context Protocol (MCP) tool inventories.
 
 Compare two snapshots to identify changes to tool names, descriptions, and input schemas. Review the findings yourself or consume structured JSON reports in your development and automation workflows.
