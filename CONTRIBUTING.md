@@ -262,7 +262,7 @@ The CI workflow defines a Linux verification job using Ubuntu 24.04, x86-64, and
 
 The workflow downloads hash-verified dependencies, builds the package, installs it into isolated environments, and runs all three test suites. Both CI and the local workflow use separate pip-free build and test environments and an installer interpreter. The local workflow creates a dedicated installer environment; CI uses the interpreter provided by its Python setup step.
 
-Hosted CI execution has not yet been verified.
+The [first hosted CI run](https://github.com/genesis-writing/goosie-diff/actions/runs/52853480111) passed all 95 tests for v0.1.0. Check the CI results for the revision you are working on before preparing a contribution or release.
 
 ## Documentation changes
 
