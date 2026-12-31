@@ -6,11 +6,16 @@ build-backend = "flit_core.buildapi"
 license = "MIT"
 license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md"]
 name = "goosie-diff"
-version = "0.1.0"
+version = "0.1.1"
 description = "Detect declared changes between saved MCP tool inventories."
 requires-python = ">=3.12"
 dependencies = []
 readme = "README.md"
+
+[project.urls]
+Repository = "https://github.com/genesis-writing/goosie-diff"
+Documentation = "https://github.com/genesis-writing/goosie-diff/tree/v0.1.1/docs"
+Changelog = "https://github.com/genesis-writing/goosie-diff/releases"
 
 [project.scripts]
 goosie-diff = "goosie_diff.cli:main"

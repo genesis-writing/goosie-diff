@@ -6,6 +6,17 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_call:
+    inputs:
+      release_version:
+        description: Stable version without the v prefix
+        required: true
+        type: string
+    outputs:
+      artifact_id:
+        value: ${{ jobs.verify.outputs.artifact_id }}
+      wheel_sha256:
+        value: ${{ jobs.verify.outputs.wheel_sha256 }}
 
 permissions:
   contents: read
@@ -15,6 +26,9 @@ jobs:
     name: Build and test (Linux)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      artifact_id: ${{ steps.store.outputs.artifact-id }}
+      wheel_sha256: ${{ steps.identify.outputs.sha256 }}
     defaults:
       run:
         shell: bash
@@ -35,6 +49,36 @@ jobs:
           python-version: "3.12.16"
           architecture: x64
           check-latest: false
+
+      - name: Validate release source and documentation versions
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          python -I - <<'PY_VERSION'
+          import os, re, tomllib
+          from pathlib import Path
+
+          version = os.environ["RELEASE_VERSION"]
+          assert re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version), "Expected a stable X.Y.Z version."
+          assert version != "0.1.0", "Preserve the original GitHub-only release."
+          project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+          assert project["name"] == "goosie-diff"
+          assert project["version"] == version
+          assert project["urls"]["Documentation"] == f"https://github.com/genesis-writing/goosie-diff/tree/v{version}/docs"
+          for path in (Path("README.md"), Path("docs/api.md")):
+              text = path.read_text()
+              pins = re.findall(r"goosie-diff==(\d+\.\d+\.\d+)", text)
+              wheels = re.findall(r"goosie_diff-(\d+\.\d+\.\d+)-py3-none-any\.whl", text)
+              links = re.findall(r"/v(\d+\.\d+\.\d+)(?=[/)]|$)", text)
+              assert pins and wheels and links and set(pins + wheels + links) == {version}, f"Version mismatch: {path}"
+          print("PASS: project and documentation versions agree.")
+          PY_VERSION
+          git fetch --no-tags origin "refs/tags/v${RELEASE_VERSION}:refs/tags/v${RELEASE_VERSION}"
+          test "$(git rev-parse "refs/tags/v${RELEASE_VERSION}^{commit}")" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - name: Download hash-verified wheels
         run: |
@@ -58,6 +102,46 @@ jobs:
             --require-hashes --no-deps -r requirements-build.lock
           python -I -m pip --isolated --disable-pip-version-check --python "$work/build/bin/python" check
           "$work/build/bin/python" -I -c 'import sys; from flit_core.buildapi import build_wheel; print(build_wheel(sys.argv[1]))' "$work/dist"
+
+      - name: Identify exact release wheel
+        id: identify
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/goosie-ci"
+          python -I - "$work/dist" <<'PY_WHEEL'
+          import hashlib, os, sys, tomllib
+          from email import message_from_bytes
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          version = os.environ["RELEASE_VERSION"]
+          directory = Path(sys.argv[1])
+          wheel = directory / f"goosie_diff-{version}-py3-none-any.whl"
+          assert list(directory.iterdir()) == [wheel], "Expected only the designated wheel."
+          with ZipFile(wheel) as archive:
+              assert archive.testzip() is None
+              name = f"goosie_diff-{version}.dist-info/METADATA"
+              metadata = message_from_bytes(archive.read(name))
+              assert metadata["Name"] == "goosie-diff"
+              assert metadata["Version"] == version
+              assert metadata["Requires-Python"] == ">=3.12"
+              assert not metadata.get_all("Requires-Dist")
+              assert metadata["License-Expression"] == "MIT"
+              assert metadata["Description-Content-Type"] == "text/markdown"
+              assert metadata["Import-Name"] == "goosie_diff"
+              project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+              assert set(metadata.get_all("License-File") or []) == set(project["license-files"])
+              urls = dict(value.split(", ", 1) for value in metadata.get_all("Project-URL") or [])
+              assert urls == project["urls"]
+              assert metadata.get_payload(decode=True).decode("utf-8").rstrip("\n") == Path("README.md").read_text().rstrip("\n")
+          digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"sha256={digest}", file=output)
+          print(f"Designated wheel: {wheel.name} SHA-256 {digest}")
+          PY_WHEEL
 
       - name: Install into three isolated test environments
         run: |
@@ -104,3 +188,29 @@ jobs:
           cd "$work"
           export GOOSIE_DIFF_API_PYTHON="$work/api/bin/python"
           "$work/contract/bin/python" -I -m unittest discover -s "$GITHUB_WORKSPACE/tests_contract" -v
+
+      - name: Stage verified release artifact
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          EXPECTED_SHA256: ${{ steps.identify.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          wheel="goosie_diff-${RELEASE_VERSION}-py3-none-any.whl"
+          work="$RUNNER_TEMP/goosie-ci"
+          mkdir "$work/release"
+          cp "$work/dist/$wheel" "$work/release/$wheel"
+          cd "$work/release"
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$wheel" > SHA256SUMS.txt
+          sha256sum --strict --check SHA256SUMS.txt
+
+      - name: Store verified release artifact
+        id: store
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: goosie-diff-release-${{ inputs.release_version }}
+          path: ${{ runner.temp }}/goosie-ci/release/
+          if-no-files-found: error
+          overwrite: false
+          retention-days: 30

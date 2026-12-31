@@ -1,0 +1,269 @@
+# AI-authored workflow; project direction and local verification by Genesis Sorto.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable package version matching the existing tag (e.g. 0.1.1)
+        required: true
+        type: string
+
+permissions: {}
+
+# Do not allow concurrent release attempts for this repository.
+concurrency:
+  group: goosie-diff-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and verify exact wheel
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      release_version: ${{ inputs.version }}
+
+  publish_test:
+    name: Publish to TestPyPI
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: testpypi
+    permissions:
+      id-token: write
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      EXPECTED_SHA256: ${{ needs.build.outputs.wheel_sha256 }}
+      ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+    steps:
+      - name: Require exact artifact identity
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+      - name: Download exact verified artifact
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: candidate
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Verify wheel checksum and isolate upload directory
+        run: |
+          set -euo pipefail
+          test -n "$EXPECTED_SHA256"
+          test -n "$ARTIFACT_ID"
+          wheel="goosie_diff-${RELEASE_VERSION}-py3-none-any.whl"
+          test "$(find candidate -mindepth 1 -maxdepth 1 | wc -l)" -eq 2
+          test -f "candidate/$wheel"
+          test -f candidate/SHA256SUMS.txt
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$wheel" | cmp - candidate/SHA256SUMS.txt
+          (cd candidate && sha256sum --strict --check SHA256SUMS.txt)
+          mkdir dist
+          cp "candidate/$wheel" "dist/$wheel"
+          (cd dist && sha256sum --strict --check ../candidate/SHA256SUMS.txt)
+      - name: Publish verified wheel
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist/
+          verify-metadata: true
+          skip-existing: false
+          attestations: true
+
+  verify_test:
+    name: Verify TestPyPI distribution
+    needs: [build, publish_test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      EXPECTED_SHA256: ${{ needs.build.outputs.wheel_sha256 }}
+      ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+      PIP_CONFIG_FILE: /dev/null
+      PACKAGE_INDEX: https://test.pypi.org/simple
+      REGISTRY: https://test.pypi.org
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+          architecture: x64
+          check-latest: false
+
+      - name: Verify registry metadata, wheel bytes, and clean core installation
+        run: |
+          set -euo pipefail
+          python -I - <<'PY_REGISTRY'
+          import json, os, urllib.request
+
+          version = os.environ["RELEASE_VERSION"]
+          expected = os.environ["EXPECTED_SHA256"]
+          registry = os.environ["REGISTRY"]
+          filename = f"goosie_diff-{version}-py3-none-any.whl"
+          url = f"{registry}/pypi/goosie-diff/{version}/json"
+          with urllib.request.urlopen(url, timeout=30) as response:
+              data = json.load(response)
+          assert data["info"]["name"] == "goosie-diff"
+          assert data["info"]["version"] == version
+          assert data["info"]["requires_python"] == ">=3.12"
+          assert not data["info"]["requires_dist"]
+          assert len(data["urls"]) == 1
+          file = data["urls"][0]
+          assert file["filename"] == filename
+          assert file["digests"]["sha256"] == expected
+          assert not file["yanked"]
+          print("PASS: registry metadata and published digest match.")
+          PY_REGISTRY
+          wheel="goosie_diff-${RELEASE_VERSION}-py3-none-any.whl"
+          work=$(mktemp -d)
+          python -m venv "$work/core"
+          "$work/core/bin/python" -I -m pip --isolated --disable-pip-version-check --no-cache-dir download \
+            --index-url "$PACKAGE_INDEX" --only-binary=:all: --no-deps \
+            --dest "$work" "goosie-diff==$RELEASE_VERSION"
+          (cd "$work" && printf '%s  %s\n' "$EXPECTED_SHA256" "$wheel" | sha256sum --strict --check)
+          "$work/core/bin/python" -I -m pip --isolated --disable-pip-version-check install \
+            --no-index --no-deps "$work/$wheel"
+          "$work/core/bin/python" -I -m pip check
+          "$work/core/bin/python" -I -c 'import os; from importlib.metadata import version; assert version("goosie-diff") == os.environ["RELEASE_VERSION"]'
+          "$work/core/bin/goosie-diff" --help
+          echo "PASS: downloaded wheel matches and core installation works."
+
+  publish_production:
+    name: Publish to PyPI after GitHub release
+    needs: [build, verify_test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: pypi
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      EXPECTED_SHA256: ${{ needs.build.outputs.wheel_sha256 }}
+      ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+    steps:
+      - name: Require exact artifact identity
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]
+      - name: Download exact verified artifact
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          path: candidate
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Verify wheel checksum and isolate upload directory
+        run: |
+          set -euo pipefail
+          test -n "$EXPECTED_SHA256"
+          test -n "$ARTIFACT_ID"
+          wheel="goosie_diff-${RELEASE_VERSION}-py3-none-any.whl"
+          test "$(find candidate -mindepth 1 -maxdepth 1 | wc -l)" -eq 2
+          test -f "candidate/$wheel"
+          test -f candidate/SHA256SUMS.txt
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$wheel" | cmp - candidate/SHA256SUMS.txt
+          (cd candidate && sha256sum --strict --check SHA256SUMS.txt)
+          mkdir dist
+          cp "candidate/$wheel" "dist/$wheel"
+          (cd dist && sha256sum --strict --check ../candidate/SHA256SUMS.txt)
+      - name: Verify published GitHub release, tag, and asset bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v${RELEASE_VERSION}"
+          wheel="goosie_diff-${RELEASE_VERSION}-py3-none-any.whl"
+          refs=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" "refs/tags/$tag^{}")
+          commit=$(printf '%s\n' "$refs" | awk -v ref="refs/tags/$tag" '$2 == ref { direct=$1 } $2 == ref "^{}" { peeled=$1 } END { print (peeled ? peeled : direct) }')
+          test "$commit" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/github-release.json"
+          python3 -I - "$RUNNER_TEMP/github-release.json" <<'PY_RELEASE'
+          import json, os, sys
+          from pathlib import Path
+          version = os.environ["RELEASE_VERSION"]
+          release = json.loads(Path(sys.argv[1]).read_text())
+          assert release["tag_name"] == f"v{version}"
+          assert not release["draft"] and not release["prerelease"]
+          assert sorted(a["name"] for a in release["assets"]) == sorted([
+              f"goosie_diff-{version}-py3-none-any.whl", "SHA256SUMS.txt"])
+          PY_RELEASE
+          mkdir "$RUNNER_TEMP/github-assets"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$wheel" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/github-assets"
+          cmp "candidate/$wheel" "$RUNNER_TEMP/github-assets/$wheel"
+          cmp candidate/SHA256SUMS.txt "$RUNNER_TEMP/github-assets/SHA256SUMS.txt"
+          echo "PASS: GitHub release contains the same verified wheel and checksum."
+      - name: Publish verified wheel
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://upload.pypi.org/legacy/
+          packages-dir: dist/
+          verify-metadata: true
+          skip-existing: false
+          attestations: true
+
+  verify_production:
+    name: Verify PyPI distribution
+    needs: [build, publish_production]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      EXPECTED_SHA256: ${{ needs.build.outputs.wheel_sha256 }}
+      ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+      PIP_CONFIG_FILE: /dev/null
+      PACKAGE_INDEX: https://pypi.org/simple
+      REGISTRY: https://pypi.org
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.16"
+          architecture: x64
+          check-latest: false
+
+      - name: Verify registry metadata, wheel bytes, and clean core installation
+        run: |
+          set -euo pipefail
+          python -I - <<'PY_REGISTRY'
+          import json, os, urllib.request
+
+          version = os.environ["RELEASE_VERSION"]
+          expected = os.environ["EXPECTED_SHA256"]
+          registry = os.environ["REGISTRY"]
+          filename = f"goosie_diff-{version}-py3-none-any.whl"
+          url = f"{registry}/pypi/goosie-diff/{version}/json"
+          with urllib.request.urlopen(url, timeout=30) as response:
+              data = json.load(response)
+          assert data["info"]["name"] == "goosie-diff"
+          assert data["info"]["version"] == version
+          assert data["info"]["requires_python"] == ">=3.12"
+          assert not data["info"]["requires_dist"]
+          assert len(data["urls"]) == 1
+          file = data["urls"][0]
+          assert file["filename"] == filename
+          assert file["digests"]["sha256"] == expected
+          assert not file["yanked"]
+          print("PASS: registry metadata and published digest match.")
+          PY_REGISTRY
+          wheel="goosie_diff-${RELEASE_VERSION}-py3-none-any.whl"
+          work=$(mktemp -d)
+          python -m venv "$work/core"
+          "$work/core/bin/python" -I -m pip --isolated --disable-pip-version-check --no-cache-dir download \
+            --index-url "$PACKAGE_INDEX" --only-binary=:all: --no-deps \
+            --dest "$work" "goosie-diff==$RELEASE_VERSION"
+          (cd "$work" && printf '%s  %s\n' "$EXPECTED_SHA256" "$wheel" | sha256sum --strict --check)
+          "$work/core/bin/python" -I -m pip --isolated --disable-pip-version-check install \
+            --no-index --no-deps "$work/$wheel"
+          "$work/core/bin/python" -I -m pip check
+          "$work/core/bin/python" -I -c 'import os; from importlib.metadata import version; assert version("goosie-diff") == os.environ["RELEASE_VERSION"]'
+          "$work/core/bin/goosie-diff" --help
+          echo "PASS: downloaded wheel matches and core installation works."
