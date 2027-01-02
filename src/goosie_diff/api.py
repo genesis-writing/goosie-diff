@@ -148,11 +148,11 @@ async def compare_snapshots(request: Request) -> Response:
     for label in ("previous", "current"):
         try:
             snapshots[label] = validate_snapshot(payload[label])
-        except ValueError as error:
+        except ValueError:
             return error_response(
                 400,
                 "invalid_snapshot",
-                f"Invalid {label} snapshot: {str(error)[:200]}",
+                f"Invalid {label} snapshot. Check the snapshot requirements.",
             )
 
     try:

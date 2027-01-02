@@ -264,6 +264,24 @@ class ContractTests(unittest.TestCase):
 
                 self.assertEqual(data["error"]["code"], code)
 
+    def test_invalid_snapshot_safe_message_contract(self):
+        for label in ("previous", "current"):
+            with self.subTest(label=label):
+                payload = self.payload()
+                payload[label]["complete"] = False
+
+                data = self.validate_response(
+                    self.exchange(json.dumps(payload)),
+                    400,
+                )
+                self.assertEqual(
+                    data,
+                    dict(error=dict(
+                        code="invalid_snapshot",
+                        message=f"Invalid {label} snapshot. Check the snapshot requirements.",
+                    )),
+                )
+
     def test_invalid_request_structure(self):
         payload = self.payload()
         payload["previous"] = [payload["previous"]]
