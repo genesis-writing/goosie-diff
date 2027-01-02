@@ -25,6 +25,7 @@ Contributions should preserve the utility's deterministic behaviour, minimal dep
 | `docs/` | Developer documentation and interoperability evidence. |
 | `.github/workflows/ci.yml` | Continuous integration workflow. |
 | `requirements-*.lock` | Pinned build, API, and contract dependencies with artifact hashes. |
+| `dependency-monitoring/` | Generated dependency-monitoring manifest and synchronization checks. |
 | `pyproject.toml` | Package metadata and build configuration. |
 
 ## Application components
@@ -55,6 +56,20 @@ The development dependency locks target the following environments:
 The build dependency is pinned in `requirements-build.lock`.
 
 Other platform and Python combinations have not been verified. The contract tests use Unix file-descriptor passing.
+
+### Dependency monitoring
+
+The generated file `dependency-monitoring/requirements.txt` lists exact package versions from all five hash-pinned locks for GitHub's dependency graph. It is not an installation manifest or a declaration of core runtime dependencies. GitHub may display explicitly listed build, optional API, and test dependencies as direct dependencies.
+
+When changing any lock, regenerate the monitoring manifest and run the checks from the project directory:
+
+```bash
+python3 -I dependency-monitoring/generate.py --write
+python3 -I dependency-monitoring/generate.py --check
+python3 -I -m unittest discover -s dependency-monitoring -v
+```
+
+Commit the updated locks and generated manifest together. CI checks synchronization before downloading dependencies. If the lock inventory, pin format, or cross-platform versions change incompatibly, review the generator rather than bypassing the check. The hash-pinned locks remain the only installation source for these environments. Review advisory alerts and exact locked versions before changing dependencies; the generated manifest is not proof of security.
 
 ## Prepare a development environment
 
@@ -248,9 +263,10 @@ The current development baseline contains:
 | Test suite | Tests |
 |---|---:|
 | Core | 60 |
-| HTTP integration | 27 |
-| OpenAPI contract | 8 |
-| Total | 95 |
+| HTTP integration | 30 |
+| OpenAPI contract | 9 |
+| Application test total | 99 |
+| Dependency monitoring checks | 7 |
 
 Test counts may change as coverage evolves. All applicable tests must pass.
 

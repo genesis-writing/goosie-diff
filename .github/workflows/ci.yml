@@ -80,6 +80,12 @@ jobs:
           test "$(git rev-parse "refs/tags/v${RELEASE_VERSION}^{commit}")" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
+      - name: Verify dependency monitoring manifest
+        run: |
+          set -euo pipefail
+          python -I dependency-monitoring/generate.py --check
+          python -I -m unittest discover -s dependency-monitoring -v
+
       - name: Download hash-verified wheels
         run: |
           set -euo pipefail
