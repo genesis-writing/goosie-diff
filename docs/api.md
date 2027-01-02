@@ -9,7 +9,7 @@ The API provides an OpenAPI 3.1 description of its comparison operation.
 ## Requirements
 
 - Python 3.12 or later.
-- A source archive (ZIP or TAR.GZ) from the [v0.1.1 GitHub release page](https://github.com/genesis-writing/goosie-diff/releases/tag/v0.1.1), extracted locally. It contains the matching dependency locks and examples.
+- A source archive (ZIP or TAR.GZ) from the [v0.1.2 GitHub release page](https://github.com/genesis-writing/goosie-diff/releases/tag/v0.1.2), extracted locally. It contains the matching dependency locks and examples.
 - The API dependency lock for your supported environment.
 - A local HTTP client, such as curl, to execute the examples in this guide.
 
@@ -36,15 +36,15 @@ From the extracted project directory, create a new dedicated Python virtual envi
 Install Goosie Diff from PyPI:
 
 ```bash
-.venv-api/bin/python -m pip install goosie-diff==0.1.1
+.venv-api/bin/python -m pip install goosie-diff==0.1.2
 ```
 
-Alternatively, obtain the matching wheel and checksum file from [GitHub Releases](https://github.com/genesis-writing/goosie-diff/releases/tag/v0.1.1). Verify the downloaded wheel against the published checksum, then replace the example path with its actual location:
+Alternatively, obtain the matching wheel and checksum file from [GitHub Releases](https://github.com/genesis-writing/goosie-diff/releases/tag/v0.1.2). Verify the downloaded wheel against the published checksum, then replace the example path with its actual location:
 
 ```bash
 .venv-api/bin/python -m pip install \
   --no-index --no-deps \
-  /absolute/path/to/goosie_diff-0.1.1-py3-none-any.whl
+  /absolute/path/to/goosie_diff-0.1.2-py3-none-any.whl
 ```
 
 Install the API dependencies using the appropriate lock file.
