@@ -300,6 +300,80 @@ class APITests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(report["error"]["code"], "invalid_json")
 
+    def test_invalid_snapshot_messages_omit_tool_metadata(self):
+        marker = "synthetic_private_tool"
+        tool = {"name": marker, "inputSchema": {"type": "object"}}
+        cases = {
+            "duplicate": [tool, copy.deepcopy(tool)],
+            "missing_schema": [{"name": marker}],
+            "wrong_schema_type": [
+                {"name": marker, "inputSchema": {"type": "array"}},
+            ],
+            "wrong_description_type": [{**tool, "description": 123}],
+        }
+
+        for label in ("previous", "current"):
+            for case, tools in cases.items():
+                with self.subTest(label=label, case=case):
+                    payload = self.payload()
+                    payload[label]["tools"] = copy.deepcopy(tools)
+                    status, report = self.request(json.dumps(payload))
+
+                    self.assertEqual(status, 400)
+                    self.assertEqual(
+                        report,
+                        dict(error=dict(
+                            code="invalid_snapshot",
+                            message=f"Invalid {label} snapshot. Check the snapshot requirements.",
+                        )),
+                    )
+                    self.assertNotIn(marker, json.dumps(report))
+
+    def test_validator_value_error_omits_exception_details(self):
+        from unittest.mock import patch
+
+        private_detail = (
+            "Traceback: /fictional/internal.py:17 synthetic private detail"
+        )
+        # Let the first validation succeed to exercise the second label too.
+        for label, earlier_results in (("previous", []), ("current", [[]])):
+            with self.subTest(label=label):
+                with patch(
+                    "goosie_diff.api.validate_snapshot",
+                    side_effect=[*earlier_results, ValueError(private_detail)],
+                ):
+                    status, report = self.request(json.dumps(self.payload()))
+
+                self.assertEqual(status, 400)
+                self.assertEqual(
+                    report,
+                    dict(error=dict(
+                        code="invalid_snapshot",
+                        message=f"Invalid {label} snapshot. Check the snapshot requirements.",
+                    )),
+                )
+                self.assertNotIn("Traceback", json.dumps(report))
+                self.assertNotIn("/fictional/internal.py", json.dumps(report))
+                self.assertNotIn("synthetic private detail", json.dumps(report))
+
+    def test_unexpected_validator_error_omits_exception_details(self):
+        from unittest.mock import patch
+
+        with patch(
+            "goosie_diff.api.validate_snapshot",
+            side_effect=RuntimeError("synthetic private detail"),
+        ):
+            status, report = self.request(json.dumps(self.payload()))
+
+        self.assertEqual(status, 500)
+        self.assertEqual(
+            report,
+            dict(error=dict(
+                code="internal_error",
+                message="An internal error occurred.",
+            )),
+        )
+
     def test_unexpected_internal_error(self):
         from unittest.mock import patch
 

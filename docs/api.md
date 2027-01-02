@@ -233,6 +233,8 @@ The API returns structured JSON errors for application-level request failures. U
 | 415 | `unsupported_encoding` | The request uses an unsupported content encoding. |
 | 500 | `internal_error` | An unexpected internal error occurred. |
 
+For snapshot validation failures, the message identifies the invalid snapshot (`previous` or `current`) without including exception details or tool names. Review the [snapshot requirements](snapshots-and-reports.md#snapshot-format) before retrying.
+
 ### Routing errors
 
 | HTTP status | Error code | Description |
