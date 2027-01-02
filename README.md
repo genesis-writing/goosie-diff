@@ -1,6 +1,6 @@
 # Goosie Diff
 
-<img src="https://raw.githubusercontent.com/genesis-writing/goosie-diff/v0.1.1/docs/assets/goosie-mascot.png" alt="Goosie, a pink inspector robot holding a magnifying glass and wearing a goose sticker." width="220">
+<img src="https://raw.githubusercontent.com/genesis-writing/goosie-diff/v0.1.2/docs/assets/goosie-mascot.png" alt="Goosie, a pink inspector robot holding a magnifying glass and wearing a goose sticker." width="220">
 
 *Small tool. Sharp eye.*
 
@@ -38,7 +38,7 @@ The v0.1.0 release was verified in the following configurations:
 | Linux (local) | x86-64 | 3.12.16 |
 | Ubuntu 24.04 (GitHub Actions) | x86-64 | 3.12.16 |
 
-All three environments passed the 95-test suite using installed wheels. macOS verification was performed with Wi-Fi disconnected. See the [release notes](https://github.com/genesis-writing/goosie-diff/releases/tag/v0.1.1) for v0.1.1 verification results.
+All three environments passed the 95-test suite using installed wheels. macOS verification was performed with Wi-Fi disconnected. See the [release notes](https://github.com/genesis-writing/goosie-diff/releases/tag/v0.1.2) for v0.1.2 verification results.
 
 ## Installation
 
@@ -56,21 +56,21 @@ source .venv/bin/activate
 Install the version that corresponds to this guide:
 
 ```bash
-python -m pip install goosie-diff==0.1.1
+python -m pip install goosie-diff==0.1.2
 ```
 
 ### Install from a release wheel
 
-Alternatively, download the wheel and checksum file from [GitHub Releases](https://github.com/genesis-writing/goosie-diff/releases/tag/v0.1.1). Verify the wheel against the published checksum before installing it. Replace the example path with the actual location of your wheel file:
+Alternatively, download the wheel and checksum file from [GitHub Releases](https://github.com/genesis-writing/goosie-diff/releases/tag/v0.1.2). Verify the wheel against the published checksum before installing it. Replace the example path with the actual location of your wheel file:
 
 ```bash
 python -m pip install --no-index --no-deps \
-  /absolute/path/to/goosie_diff-0.1.1-py3-none-any.whl
+  /absolute/path/to/goosie_diff-0.1.2-py3-none-any.whl
 ```
 
 Installation from the downloaded wheel does not require internet access.
 
-To build a wheel locally, see [Prepare a development environment](https://github.com/genesis-writing/goosie-diff/blob/v0.1.1/CONTRIBUTING.md#prepare-a-development-environment).
+To build a wheel locally, see [Prepare a development environment](https://github.com/genesis-writing/goosie-diff/blob/v0.1.2/CONTRIBUTING.md#prepare-a-development-environment).
 
 ### Verify the installation
 
@@ -86,7 +86,7 @@ The command displays the supported arguments and output formats.
 
 Compare the supplied synthetic snapshots to see how Goosie Diff detects interface changes.
 
-The examples are not included in the wheel. On the [v0.1.1 GitHub release page](https://github.com/genesis-writing/goosie-diff/releases/tag/v0.1.1), download a source archive (ZIP or TAR.GZ). Extract the archive, then navigate to the extracted project directory. Keep the virtual environment from the installation procedure active.
+The examples are not included in the wheel. On the [v0.1.2 GitHub release page](https://github.com/genesis-writing/goosie-diff/releases/tag/v0.1.2), download a source archive (ZIP or TAR.GZ). Extract the archive, then navigate to the extracted project directory. Keep the virtual environment from the installation procedure active.
 
 ### Compare two snapshots
 
@@ -135,10 +135,10 @@ A successful comparison returns exit code `0`, regardless of whether changes wer
 
 | Document | Description |
 |---|---|
-| [CLI reference](https://github.com/genesis-writing/goosie-diff/blob/v0.1.1/docs/cli.md) | Command syntax, output formats, exit codes, and Inspector capture normalization. |
-| [Snapshots and reports](https://github.com/genesis-writing/goosie-diff/blob/v0.1.1/docs/snapshots-and-reports.md) | Supported input structures, comparison behaviour, and report fields. |
-| [REST API](https://github.com/genesis-writing/goosie-diff/blob/v0.1.1/docs/api.md) | Local server setup, request and response formats, error codes, and OpenAPI description. |
-| [MCP interoperability experiment](https://github.com/genesis-writing/goosie-diff/blob/v0.1.1/docs/interoperability-experiment.md) | Results from comparing saved tool inventories from two releases of an MCP reference server. |
+| [CLI reference](https://github.com/genesis-writing/goosie-diff/blob/v0.1.2/docs/cli.md) | Command syntax, output formats, exit codes, and Inspector capture normalization. |
+| [Snapshots and reports](https://github.com/genesis-writing/goosie-diff/blob/v0.1.2/docs/snapshots-and-reports.md) | Supported input structures, comparison behaviour, and report fields. |
+| [REST API](https://github.com/genesis-writing/goosie-diff/blob/v0.1.2/docs/api.md) | Local server setup, request and response formats, error codes, and OpenAPI description. |
+| [MCP interoperability experiment](https://github.com/genesis-writing/goosie-diff/blob/v0.1.2/docs/interoperability-experiment.md) | Results from comparing saved tool inventories from two releases of an MCP reference server. |
 
 ## Limitations
 
@@ -164,15 +164,15 @@ The optional REST API is unauthenticated and intended for local use only. Do not
 
 ## Contributing
 
-See the [contributor guide](https://github.com/genesis-writing/goosie-diff/blob/v0.1.1/CONTRIBUTING.md) for development setup, testing, and verification instructions.
+See the [contributor guide](https://github.com/genesis-writing/goosie-diff/blob/v0.1.2/CONTRIBUTING.md) for development setup, testing, and verification instructions.
 
 ## Licence
 
-Goosie Diff's software and technical documentation are available under the [MIT licence](https://github.com/genesis-writing/goosie-diff/blob/v0.1.1/LICENSE), to the extent that the project holds applicable licensable rights.
+Goosie Diff's software and technical documentation are available under the [MIT licence](https://github.com/genesis-writing/goosie-diff/blob/v0.1.2/LICENSE), to the extent that the project holds applicable licensable rights.
 
-Third-party dependencies retain their original licences. See the [third-party notices](https://github.com/genesis-writing/goosie-diff/blob/v0.1.1/THIRD-PARTY-NOTICES.md).
+Third-party dependencies retain their original licences. See the [third-party notices](https://github.com/genesis-writing/goosie-diff/blob/v0.1.2/THIRD-PARTY-NOTICES.md).
 
-The mascot and branding are subject to a separate [brand usage policy](https://github.com/genesis-writing/goosie-diff/blob/v0.1.1/BRAND.md).
+The mascot and branding are subject to a separate [brand usage policy](https://github.com/genesis-writing/goosie-diff/blob/v0.1.2/BRAND.md).
 
 ## AI-assisted development
 
